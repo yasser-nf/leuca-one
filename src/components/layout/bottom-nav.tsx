@@ -40,7 +40,8 @@ const items = [
     match: (p: string) =>
       p.startsWith("/more") ||
       p.startsWith("/settings") ||
-      p.startsWith("/import"),
+      p.startsWith("/import") ||
+      p.startsWith("/shipments"),
   },
 ];
 

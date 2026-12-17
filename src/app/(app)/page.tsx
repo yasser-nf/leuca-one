@@ -44,7 +44,7 @@ export default async function DashboardPage() {
     supabase.from("variant_stock").select("variant_id, location_id, quantity"),
     supabase
       .from("variants")
-      .select("id, sku, color_name, model_id, stock_alert_threshold, status"),
+      .select("id, sku, color_name, model_id, stock_alert_threshold, status, avg_unit_cost"),
   ]);
 
   const stock = (stockRows ?? []) as ProductStock[];
@@ -64,9 +64,37 @@ export default async function DashboardPage() {
   }
 
   let stockValueDzd = 0;
-  for (const p of productList) {
-    const qty = stockByProduct.get(p.id) ?? 0;
-    stockValueDzd += cnyToDzd(Number(p.unit_price_cny), rate) * qty;
+  let unitsWithCost = 0;
+  let unitsWithoutCost = 0;
+  const variantQtyPreview = new Map<string, number>();
+  for (const row of variantStockResult.data ?? []) {
+    const variantId = row.variant_id as string;
+    const quantity = Number(row.quantity) || 0;
+    variantQtyPreview.set(variantId, (variantQtyPreview.get(variantId) ?? 0) + quantity);
+  }
+  const hasVariantCosts =
+    !isSchemaMissing(variantResult.error) &&
+    !variantResult.error &&
+    (variantResult.data?.some((row) => "avg_unit_cost" in (row as object)) ?? false);
+
+  if (hasVariantCosts && (variantResult.data?.length ?? 0) > 0) {
+    for (const row of variantResult.data ?? []) {
+      const variant = row as Pick<Variant, "id" | "avg_unit_cost" | "status">;
+      if (variant.status === "Arrêté") continue;
+      const qty = variantQtyPreview.get(variant.id) ?? 0;
+      if (qty <= 0) continue;
+      if (variant.avg_unit_cost != null) {
+        stockValueDzd += variant.avg_unit_cost * qty;
+        unitsWithCost += qty;
+      } else {
+        unitsWithoutCost += qty;
+      }
+    }
+  } else {
+    for (const p of productList) {
+      const qty = stockByProduct.get(p.id) ?? 0;
+      stockValueDzd += cnyToDzd(Number(p.unit_price_cny), rate) * qty;
+    }
   }
 
   const phase1 =
@@ -98,7 +126,13 @@ export default async function DashboardPage() {
   const variantAlerts = phase1
     ? ((variantResult.data ?? []) as Pick<
         Variant,
-        "id" | "sku" | "color_name" | "model_id" | "stock_alert_threshold" | "status"
+        | "id"
+        | "sku"
+        | "color_name"
+        | "model_id"
+        | "stock_alert_threshold"
+        | "status"
+        | "avg_unit_cost"
       >[])
         .map((variant) => {
           const product = productById.get(variant.model_id);
@@ -196,8 +230,20 @@ export default async function DashboardPage() {
             ≈ {formatUsd(dzdToUsd(stockValueDzd, rates))}
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
-            Prix d&apos;achat CNY × taux settings (frais non inclus — V2).
+            {hasVariantCosts
+              ? "Coût moyen (frais inclus) quand il est connu."
+              : "Prix d'achat CNY × taux settings."}
           </p>
+          {hasVariantCosts && unitsWithoutCost > 0 ? (
+            <p className="mt-1 text-xs text-amber-700">
+              {unitsWithoutCost.toLocaleString("fr-DZ")} pièce
+              {unitsWithoutCost > 1 ? "s" : ""} sans coût moyen
+              {unitsWithCost > 0
+                ? ` · ${unitsWithCost.toLocaleString("fr-DZ")} valorisée${unitsWithCost > 1 ? "s" : ""}`
+                : ""}
+              .
+            </p>
+          ) : null}
         </CardContent>
       </Card>
 

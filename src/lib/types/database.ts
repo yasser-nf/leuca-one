@@ -167,3 +167,61 @@ export interface Setting {
   updated_at: string;
   updated_by: string | null;
 }
+
+export type ShipmentV2Status = "ordered" | "paid" | "shipped" | "customs" | "received";
+export type CostAllocationMethod = "per_unit" | "by_value" | "by_weight";
+export type ShipmentCostKind =
+  | "shipping"
+  | "customs"
+  | "clearance"
+  | "local_transport"
+  | "other";
+export type ShipmentCurrency = "CNY" | "USD";
+
+export interface Shipment {
+  id: string;
+  reference: string | null;
+  /** V1 column kept; still editable on the shipment form. */
+  forwarder: string | null;
+  supplier_id: string | null;
+  order_date: string | null;
+  received_date: string | null;
+  currency: ShipmentCurrency;
+  exchange_rate_snapshot: number;
+  allocation_method: CostAllocationMethod;
+  packaging_cost_per_unit: number;
+  v2_status: ShipmentV2Status;
+  received_at: string | null;
+  received_location_id: string | null;
+  notes: string | null;
+  record_status: "active" | "cancelled";
+  created_at: string;
+  updated_at: string;
+  created_by: string | null;
+  suppliers?: Pick<Supplier, "id" | "name"> | null;
+}
+
+export interface ShipmentLine {
+  id: string;
+  shipment_id: string;
+  variant_id: string;
+  quantity: number;
+  unit_price_foreign: number;
+  unit_price_dzd: number;
+  extra_per_unit_dzd: number | null;
+  landed_unit_cost: number | null;
+  created_at: string;
+  updated_at: string;
+  created_by: string | null;
+}
+
+export interface ShipmentCost {
+  id: string;
+  shipment_id: string;
+  kind: ShipmentCostKind;
+  amount_dzd: number;
+  note: string | null;
+  created_at: string;
+  updated_at: string;
+  created_by: string | null;
+}
