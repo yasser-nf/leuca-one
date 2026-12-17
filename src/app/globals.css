@@ -45,3 +45,28 @@
     padding-bottom: calc(4.5rem + env(safe-area-inset-bottom));
   }
 }
+
+@media print {
+  nav,
+  .no-print {
+    display: none !important;
+  }
+
+  .app-shell {
+    max-width: none !important;
+  }
+
+  .app-shell main {
+    padding: 0 !important;
+  }
+
+  body {
+    background: #fff !important;
+  }
+
+  .label-card {
+    break-inside: avoid;
+    page-break-inside: avoid;
+    border: none !important;
+  }
+}

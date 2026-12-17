@@ -13,7 +13,13 @@ Stack : Next.js 14 (App Router) + TypeScript + Tailwind + shadcn/ui + Supabase.
 - Paramètres : taux **CNY→DZD** + **CNY→USD** (DZD→USD dérivé) ; prix affichés CNY · DZD · USD
 - Import CSV (template fourni ; pas de fichier métier encore)
 
-**Hors V1 :** commandes, expéditions, coût de revient, OCR, sync ventes, catalogue public.
+## Phase 1
+
+Variantes (une par couleur V1), SKU `LDZ-{S|O|C|A}-{code}-{couleur}`, étiquettes Code 128, recherche, scan caméra, stock par lieu (Boutique Bordj El Bahri, Dépôt, Chez le livreur), transferts, casse, ajustement avec motif, inventaire. Le stock affiché est la somme des mouvements (`stock_ledger_totals`).
+
+Les données V1 restent : `products`, `colors`, fournisseurs, paramètres, et les lignes `stock_movements` déjà saisies (rattachées au Dépôt, `reference_type = v1_legacy`). Aucune colonne n'est supprimée.
+
+**Hors de cette phase :** expéditions chiffrées, POS, dépenses, rôles.
 
 ## Prérequis
 
@@ -30,6 +36,10 @@ Stack : Next.js 14 (App Router) + TypeScript + Tailwind + shadcn/ui + Supabase.
    - `supabase/migrations/002_product_stock_view.sql`
    - `supabase/migrations/003_rls.sql`
    - `supabase/migrations/004_storage.sql`
+   - `supabase/migrations/005_usd_fx.sql`
+   - `supabase/migrations/006_phase1_movement_types.sql`
+   - `supabase/migrations/007_phase1_variants_stock.sql`  
+     Exécuter 006, puis 007 dans un second passage. Postgres ne peut pas utiliser une valeur d'enum ajoutée dans la même transaction.
 4. Vérifier les buckets privés `products` et `business-cards` (créés par la migration storage).
 5. Copier **Project URL** + **anon public key** (Settings → API).
 

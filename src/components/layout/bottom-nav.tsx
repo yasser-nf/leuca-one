@@ -17,7 +17,8 @@ const items = [
     href: "/products",
     label: "Modèles",
     icon: Package,
-    match: (p: string) => p.startsWith("/products"),
+    match: (p: string) =>
+      p.startsWith("/products") || p.startsWith("/variants") || p.startsWith("/search"),
   },
   {
     href: "/suppliers",
@@ -29,7 +30,8 @@ const items = [
     href: "/stock",
     label: "Stock",
     icon: Boxes,
-    match: (p: string) => p.startsWith("/stock"),
+    match: (p: string) =>
+      p.startsWith("/stock") || p.startsWith("/labels") || p.startsWith("/scan"),
   },
   {
     href: "/more",

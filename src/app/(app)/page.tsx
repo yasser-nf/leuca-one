@@ -1,12 +1,15 @@
 import Link from "next/link";
 import { AlertTriangle, Package, Users, Boxes } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { createClient } from "@/lib/supabase/server";
 import { getFxRates } from "@/lib/settings";
 import { cnyToDzd, dzdToUsd, formatDzd, formatUsd } from "@/lib/currency";
-import type { Product, ProductStock } from "@/lib/types/database";
+import { isSchemaMissing } from "@/lib/schema-errors";
+import { LOCATION_KIND_RANK } from "@/lib/movements";
+import type { Location, Product, ProductStock, Variant } from "@/lib/types/database";
 
 export const dynamic = "force-dynamic";
 
@@ -20,6 +23,9 @@ export default async function DashboardPage() {
     { count: supplierCount },
     { data: products },
     { data: stockRows },
+    locationResult,
+    variantStockResult,
+    variantResult,
   ] = await Promise.all([
     supabase
       .from("products")
@@ -34,6 +40,11 @@ export default async function DashboardPage() {
       .select("id, sku, name, unit_price_cny, min_stock_alert, photos, status")
       .neq("status", "Arrêté"),
     supabase.from("product_stock").select("product_id, color, quantity"),
+    supabase.from("locations").select("id, name, kind"),
+    supabase.from("variant_stock").select("variant_id, location_id, quantity"),
+    supabase
+      .from("variants")
+      .select("id, sku, color_name, model_id, stock_alert_threshold, status"),
   ]);
 
   const stock = (stockRows ?? []) as ProductStock[];
@@ -58,14 +69,68 @@ export default async function DashboardPage() {
     stockValueDzd += cnyToDzd(Number(p.unit_price_cny), rate) * qty;
   }
 
+  const phase1 =
+    !isSchemaMissing(locationResult.error) &&
+    !locationResult.error &&
+    !variantResult.error &&
+    !variantStockResult.error;
+
+  const locations = phase1
+    ? ((locationResult.data ?? []) as Pick<Location, "id" | "name" | "kind">[]).sort(
+        (a, b) =>
+          (LOCATION_KIND_RANK[a.kind] ?? 9) - (LOCATION_KIND_RANK[b.kind] ?? 9) ||
+          a.name.localeCompare(b.name, "fr")
+      )
+    : [];
+  const locationQty = new Map<string, number>();
+  const variantQty = new Map<string, number>();
+  if (phase1) {
+    for (const row of variantStockResult.data ?? []) {
+      const locationId = row.location_id as string;
+      const variantId = row.variant_id as string;
+      const quantity = Number(row.quantity) || 0;
+      locationQty.set(locationId, (locationQty.get(locationId) ?? 0) + quantity);
+      variantQty.set(variantId, (variantQty.get(variantId) ?? 0) + quantity);
+    }
+  }
+
+  const productById = new Map(productList.map((p) => [p.id, p]));
+  const variantAlerts = phase1
+    ? ((variantResult.data ?? []) as Pick<
+        Variant,
+        "id" | "sku" | "color_name" | "model_id" | "stock_alert_threshold" | "status"
+      >[])
+        .map((variant) => {
+          const product = productById.get(variant.model_id);
+          if (!product || variant.status === "Arrêté") return null;
+          const qty = variantQty.get(variant.id) ?? 0;
+          const threshold = variant.stock_alert_threshold ?? product.min_stock_alert;
+          return {
+            id: variant.id,
+            href: `/variants/${variant.id}`,
+            name: `${product.name} · ${variant.color_name}`,
+            sku: variant.sku,
+            photos: product.photos,
+            qty,
+            threshold,
+          };
+        })
+        .filter((row): row is NonNullable<typeof row> => row != null && row.qty <= row.threshold)
+        .sort((a, b) => a.qty - b.qty)
+        .slice(0, 12)
+    : [];
+
   const lowStock = productList
     .map((p) => ({
       ...p,
+      href: `/products/${p.id}`,
       qty: stockByProduct.get(p.id) ?? 0,
     }))
     .filter((p) => p.qty <= p.min_stock_alert)
     .sort((a, b) => a.qty - b.qty)
     .slice(0, 8);
+
+  const alerts = phase1 ? variantAlerts : lowStock;
 
   const stats = [
     {
@@ -93,6 +158,11 @@ export default async function DashboardPage() {
       <PageHeader
         title="Tableau de bord"
         subtitle={`CNY→DZD ${rates.cnyDzd} · CNY→USD ${rates.cnyUsd}`}
+        action={
+          <Button asChild size="sm" variant="outline">
+            <Link href="/scan">Scanner</Link>
+          </Button>
+        }
       />
 
       <div className="grid grid-cols-3 gap-2">
@@ -131,19 +201,43 @@ export default async function DashboardPage() {
         </CardContent>
       </Card>
 
+      {locations.length > 0 ? (
+        <section className="mt-4">
+          <h2 className="mb-2 text-sm font-semibold">Stock par lieu</h2>
+          <div className="grid grid-cols-3 gap-2">
+            {locations.map((location) => (
+              <Link key={location.id} href={`/stock?location=${location.id}`}>
+                <Card className="h-full border-border/80 shadow-none">
+                  <CardContent className="space-y-1 p-3">
+                    <p className="text-xl font-semibold tabular-nums">
+                      {locationQty.get(location.id) ?? 0}
+                    </p>
+                    <p className="text-[11px] leading-tight text-muted-foreground">{location.name}</p>
+                  </CardContent>
+                </Card>
+              </Link>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
       <section className="mt-6">
         <div className="mb-2 flex items-center gap-2">
           <AlertTriangle className="h-4 w-4 text-destructive" />
-          <h2 className="text-sm font-semibold">Sous le seuil d&apos;alerte</h2>
+          <h2 className="text-sm font-semibold">
+            {phase1 ? "Sous le seuil (variantes)" : "Sous le seuil d'alerte"}
+          </h2>
         </div>
-        {lowStock.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Aucun modèle sous le seuil.</p>
+        {alerts.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            {phase1 ? "Aucune variante sous le seuil." : "Aucun modèle sous le seuil."}
+          </p>
         ) : (
           <ul className="space-y-2">
-            {lowStock.map((p) => (
+            {alerts.map((p) => (
               <li key={p.id}>
                 <Link
-                  href={`/products/${p.id}`}
+                  href={p.href}
                   className="flex items-center gap-3 rounded-lg border border-border/80 bg-card p-2.5"
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
