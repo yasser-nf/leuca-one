@@ -95,3 +95,43 @@ export function shipmentTotals(allocated) {
     totalLandedDzd: rows.reduce((sum, row) => sum + row.lineLandedDzd, 0),
   };
 }
+
+/**
+ * Cancel-reception stock guard.
+ * received: [{ sku, quantity }] quantities from this shipment's receptions.
+ * stockAtLocation: { [sku]: onHand } active sum at the receive location.
+ */
+export function receptionCancelBlockers(received, stockAtLocation) {
+  const stock = stockAtLocation ?? {};
+  const blockers = [];
+  for (const row of received ?? []) {
+    const qty = Math.trunc(Number(row.quantity) || 0);
+    if (qty <= 0) continue;
+    const onHand = Math.trunc(Number(stock[row.sku]) || 0);
+    if (onHand < qty) {
+      blockers.push({
+        sku: row.sku,
+        received: qty,
+        available: onHand,
+      });
+    }
+  }
+  return blockers;
+}
+
+export function formatReceptionCancelBlockers(blockers) {
+  if (!blockers?.length) return "";
+  const list = blockers
+    .map((b) => `${b.sku} (reçu ${b.received}, stock actuel ${b.available})`)
+    .join(", ");
+  const noun = blockers.length === 1 ? "cette variante" : "ces variantes";
+  return `Annulation impossible : stock insuffisant pour ${noun} — ${list}`;
+}
+
+/** Exact restore of avg_unit_cost after cancelling a reception (null stays null). */
+export function restoreAvgAfterCancelReception(previousAvgUnitCost) {
+  if (previousAvgUnitCost == null || previousAvgUnitCost === "") return null;
+  const n = Number(previousAvgUnitCost);
+  if (!Number.isFinite(n)) return null;
+  return Math.round(n);
+}

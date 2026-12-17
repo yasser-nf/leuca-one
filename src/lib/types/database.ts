@@ -154,6 +154,8 @@ export interface StockMovement {
   variant_id?: string | null;
   location_id?: string | null;
   unit_cost?: number | null;
+  /** Avg on the variant just before this reception; restored on cancel. */
+  previous_avg_unit_cost?: number | null;
   status?: "active" | "cancelled";
   cancel_reason?: string | null;
   created_by: string;

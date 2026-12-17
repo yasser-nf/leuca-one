@@ -56,6 +56,8 @@ comment on column public.shipments.exchange_rate_snapshot is
   'Foreign→DZD rate frozen on the shipment. Defaults from settings; editable until received.';
 
 -- Map any existing V1 French statuses once.
+-- Status-only: does NOT create reception movements. Stock for those rows already
+-- lives in Phase 1 stock_movements (v1_legacy) — no double count.
 update public.shipments
 set v2_status = case status::text
   when 'En préparation' then 'ordered'::public.shipment_v2_status

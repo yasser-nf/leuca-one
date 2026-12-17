@@ -47,6 +47,7 @@ Expéditions avec lignes, frais d'approche, répartition (`per_unit` / `by_value
    - `supabase/migrations/007_phase1_variants_stock.sql`  
      Exécuter 006, puis 007 dans un second passage. Postgres ne peut pas utiliser une valeur d'enum ajoutée dans la même transaction.
    - `supabase/migrations/008_phase2_shipments_landed_cost.sql`
+   - `supabase/migrations/009_phase2_cancel_reception_guard.sql`
 4. Vérifier les buckets privés `products` et `business-cards` (créés par la migration storage).
 5. Copier **Project URL** + **anon public key** (Settings → API).
 

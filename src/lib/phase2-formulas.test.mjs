@@ -3,6 +3,9 @@ import assert from "node:assert/strict";
 import {
   allocateLandedCosts,
   defaultExchangeRateSnapshot,
+  formatReceptionCancelBlockers,
+  receptionCancelBlockers,
+  restoreAvgAfterCancelReception,
   shipmentTotals,
   unitPriceDzd,
   weightedAverageCost,
@@ -82,4 +85,40 @@ test("5.2 weighted average on reception", () => {
   assert.equal(weightedAverageCost(4, 275, 6, 500), 410);
   // V1 null average with on-hand qty: SQL/replay take the new landed cost
   // as the average (they do not call weightedAverageCost with a null avg).
+});
+
+test("cancel reception is blocked when stock is below received qty", () => {
+  const blockers = receptionCancelBlockers(
+    [
+      { sku: "LDZ-S-0012-BK", quantity: 10 },
+      { sku: "LDZ-S-0012-EC", quantity: 5 },
+    ],
+    { "LDZ-S-0012-BK": 10, "LDZ-S-0012-EC": 2 }
+  );
+  assert.deepEqual(blockers, [
+    { sku: "LDZ-S-0012-EC", received: 5, available: 2 },
+  ]);
+  assert.match(
+    formatReceptionCancelBlockers(blockers),
+    /Annulation impossible : stock insuffisant pour cette variante — LDZ-S-0012-EC \(reçu 5, stock actuel 2\)/
+  );
+  assert.deepEqual(
+    receptionCancelBlockers(
+      [
+        { sku: "LDZ-S-0012-BK", quantity: 10 },
+        { sku: "LDZ-S-0012-EC", quantity: 5 },
+      ],
+      { "LDZ-S-0012-BK": 10, "LDZ-S-0012-EC": 5 }
+    ),
+    []
+  );
+});
+
+test("cancel reception restores the exact previous average", () => {
+  assert.equal(restoreAvgAfterCancelReception(436), 436);
+  assert.equal(restoreAvgAfterCancelReception(null), null);
+  assert.equal(restoreAvgAfterCancelReception(""), null);
+  // Snapshot restore — not a re-weighted figure that could drift (e.g. 436).
+  assert.equal(restoreAvgAfterCancelReception(500), 500);
+  assert.notEqual(restoreAvgAfterCancelReception(500), 436);
 });
