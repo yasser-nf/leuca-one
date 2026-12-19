@@ -19,7 +19,13 @@ Variantes (une par couleur V1), SKU `LDZ-{S|O|C|A}-{code}-{couleur}`, étiquette
 
 Les données V1 restent : `products`, `colors`, fournisseurs, paramètres, et les lignes `stock_movements` déjà saisies (rattachées au Dépôt, `reference_type = v1_legacy`). Aucune colonne n'est supprimée.
 
-**Hors de cette phase :** expéditions chiffrées, POS, dépenses, rôles.
+**Hors de Phase 1 :** calculateur de prix, POS, dépenses, rôles.
+
+## Phase 2 (shipments — partiel)
+
+Expéditions avec lignes, frais d'approche, répartition (`per_unit` / `by_value` / `by_weight`), réception → mouvements `reception` + coût moyen pondéré. Le tableau de bord valorise le stock avec `avg_unit_cost` (frais inclus) quand il est connu.
+
+**Hors de ce lot :** calculateur de prix, prix de vente, comparaison fournisseurs.
 
 ## Prérequis
 
@@ -40,6 +46,8 @@ Les données V1 restent : `products`, `colors`, fournisseurs, paramètres, et le
    - `supabase/migrations/006_phase1_movement_types.sql`
    - `supabase/migrations/007_phase1_variants_stock.sql`  
      Exécuter 006, puis 007 dans un second passage. Postgres ne peut pas utiliser une valeur d'enum ajoutée dans la même transaction.
+   - `supabase/migrations/008_phase2_shipments_landed_cost.sql`
+   - `supabase/migrations/009_phase2_cancel_reception_guard.sql`
 4. Vérifier les buckets privés `products` et `business-cards` (créés par la migration storage).
 5. Copier **Project URL** + **anon public key** (Settings → API).
 

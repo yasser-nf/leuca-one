@@ -2,12 +2,22 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ClipboardList, FileUp, LogOut, Printer, ScanLine, Search, Settings } from "lucide-react";
+import {
+  ClipboardList,
+  FileUp,
+  LogOut,
+  Printer,
+  ScanLine,
+  Search,
+  Settings,
+  Ship,
+} from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/layout/page-header";
 import { createClient } from "@/lib/supabase/client";
 
 const links = [
+  { href: "/shipments", label: "Expéditions & coût de revient", icon: Ship },
   { href: "/search", label: "Recherche nom, SKU ou code", icon: Search },
   { href: "/scan", label: "Scanner un code-barres", icon: ScanLine },
   { href: "/labels", label: "Imprimer des étiquettes", icon: Printer },
@@ -68,7 +78,7 @@ export default function MorePage() {
         </li>
       </ul>
       <p className="mt-8 text-center text-xs text-muted-foreground">
-        Phase 1 — variantes, étiquettes et ledger de stock. Achats et ventes ensuite.
+        Phase 2 (partiel) — expéditions et coût de revient. Calculateur de prix ensuite.
       </p>
     </div>
   );
