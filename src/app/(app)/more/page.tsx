@@ -2,12 +2,16 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FileUp, LogOut, Settings } from "lucide-react";
+import { ClipboardList, FileUp, LogOut, Printer, ScanLine, Search, Settings } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/layout/page-header";
 import { createClient } from "@/lib/supabase/client";
 
 const links = [
+  { href: "/search", label: "Recherche nom, SKU ou code", icon: Search },
+  { href: "/scan", label: "Scanner un code-barres", icon: ScanLine },
+  { href: "/labels", label: "Imprimer des étiquettes", icon: Printer },
+  { href: "/stock/inventaire", label: "Inventaire", icon: ClipboardList },
   {
     href: "/settings",
     label: "Paramètres & taux CNY→DZD",
@@ -36,7 +40,7 @@ export default function MorePage() {
 
   return (
     <div>
-      <PageHeader title="Plus" subtitle="Leuca Sourcing V1" />
+      <PageHeader title="Plus" subtitle="Variantes, SKU et stock par lieu" />
       <ul className="space-y-2">
         {links.map((l) => {
           const Icon = l.icon;
@@ -64,7 +68,7 @@ export default function MorePage() {
         </li>
       </ul>
       <p className="mt-8 text-center text-xs text-muted-foreground">
-        V1 — Catalogue + stock manuel. Commandes & coût de revient en V2.
+        Phase 1 — variantes, étiquettes et ledger de stock. Achats et ventes ensuite.
       </p>
     </div>
   );

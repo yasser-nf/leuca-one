@@ -10,6 +10,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getFxRates } from "@/lib/settings";
 import type { Product, ProductStock } from "@/lib/types/database";
 import { ProductFilters } from "@/components/products/product-filters";
+import { isSchemaMissing } from "@/lib/schema-errors";
 
 export const dynamic = "force-dynamic";
 
@@ -39,10 +40,23 @@ export default async function ProductsPage({
   else query = query.neq("status", "Arrêté");
   if (searchParams.material) query = query.eq("frame_material", searchParams.material);
   if (searchParams.shape) query = query.eq("frame_shape", searchParams.shape);
-  if (searchParams.q) {
-    query = query.or(
-      `name.ilike.%${searchParams.q}%,sku.ilike.%${searchParams.q}%`
-    );
+
+  const q = searchParams.q?.trim().slice(0, 80) ?? "";
+  if (q) {
+    const { data: ids, error } = await supabase.rpc("search_product_ids", { p_query: q });
+    if (!error && !isSchemaMissing(error)) {
+      const idList = (ids ?? []) as string[];
+      if (idList.length === 0) {
+        query = query.in("id", ["00000000-0000-0000-0000-000000000000"]);
+      } else {
+        query = query.in("id", idList);
+      }
+    } else {
+      const safe = q.replace(/[%_,().]/g, " ").trim();
+      if (safe) {
+        query = query.or(`name.ilike.%${safe}%,sku.ilike.%${safe}%`);
+      }
+    }
   }
 
   const [{ data: products }, { data: suppliers }, { data: stockRows }] =
@@ -116,7 +130,10 @@ export default async function ProductsPage({
                       {qty}
                     </Badge>
                   </div>
-                  <p className="text-[11px] text-muted-foreground">{p.sku}</p>
+                  <p className="text-[11px] text-muted-foreground">
+                    {p.sku}
+                    {p.internal_code ? ` · ${p.internal_code}` : ""}
+                  </p>
                   <PriceCnyDzd
                     cny={Number(p.unit_price_cny)}
                     rates={rates}

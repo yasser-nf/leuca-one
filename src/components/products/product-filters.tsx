@@ -47,7 +47,7 @@ export function ProductFilters({
   return (
     <div className="space-y-2">
       <Input
-        placeholder="Rechercher nom ou SKU…"
+        placeholder="Nom, SKU ou code (0012)"
         value={q}
         onChange={(e) => setQ(e.target.value)}
       />

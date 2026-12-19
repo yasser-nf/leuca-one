@@ -410,6 +410,9 @@ export function ProductForm({
           }
           placeholder="Noir, Écaille, Transparent"
         />
+        <p className="text-[11px] text-muted-foreground">
+          Chaque couleur devient une variante avec son SKU LDZ.
+        </p>
       </div>
 
       <div className="grid grid-cols-2 gap-3">

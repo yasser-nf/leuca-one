@@ -203,7 +203,7 @@ export default function ImportPage() {
           <p className="text-xs text-muted-foreground">
             {rows.length} lignes prêtes. Photos absentes → placeholder (à remplacer
             ensuite). Fournisseurs créés automatiquement s&apos;ils n&apos;existent
-            pas (WeChat « à compléter »).
+            pas (WeChat « à compléter »). Chaque couleur devient une variante.
           </p>
         </div>
         <Button
