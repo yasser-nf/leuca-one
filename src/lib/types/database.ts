@@ -32,6 +32,23 @@ export type StockMovementType =
   | "Casse/défaut"
   | "Ajustement";
 
+export type LedgerMovementType =
+  | "reception"
+  | "sale"
+  | "return"
+  | "damage"
+  | "adjustment"
+  | "transfer_in"
+  | "transfer_out"
+  | "order_reserved"
+  | "order_released";
+
+export type MovementType = StockMovementType | LedgerMovementType;
+
+export type ModelType = "S" | "O" | "C" | "A";
+
+export type LocationKind = "shop" | "warehouse" | "courier";
+
 export interface Supplier {
   id: string;
   name: string;
@@ -77,9 +94,47 @@ export interface Product {
   status: ProductStatus;
   min_stock_alert: number;
   notes: string | null;
+  /** 4-digit code. Absent until migration 007. */
+  internal_code?: string | null;
+  /** S soleil, O optique, C clip-on, A accessoire. */
+  type?: ModelType | null;
   created_at: string;
   updated_at: string;
   suppliers?: Pick<Supplier, "id" | "name"> | null;
+}
+
+export interface Variant {
+  id: string;
+  model_id: string;
+  color_name: string;
+  color_code: string;
+  sku: string;
+  barcode_value: string;
+  supplier_color_ref: string | null;
+  photos: string[];
+  sale_price_shop: number | null;
+  sale_price_online: number | null;
+  stock_alert_threshold: number | null;
+  avg_unit_cost: number | null;
+  status: "Actif" | "Arrêté";
+  created_at: string;
+  updated_at: string;
+  created_by: string | null;
+}
+
+export interface Location {
+  id: string;
+  name: string;
+  kind: LocationKind;
+  created_at: string;
+  updated_at: string;
+  created_by: string | null;
+}
+
+export interface VariantStock {
+  variant_id: string;
+  location_id: string;
+  quantity: number;
 }
 
 export interface ProductStock {
@@ -92,9 +147,15 @@ export interface StockMovement {
   id: string;
   product_id: string;
   color: string;
-  type: StockMovementType;
+  type: MovementType;
   quantity: number;
   reference_id: string | null;
+  reference_type?: string | null;
+  variant_id?: string | null;
+  location_id?: string | null;
+  unit_cost?: number | null;
+  status?: "active" | "cancelled";
+  cancel_reason?: string | null;
   created_by: string;
   created_at: string;
   note: string | null;

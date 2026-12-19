@@ -1,114 +1,119 @@
+import Link from "next/link";
 import { PageHeader } from "@/components/layout/page-header";
-import { Badge } from "@/components/ui/badge";
-import { StockActions } from "@/components/stock/stock-actions";
-import { StockEntryForm } from "@/components/stock/entry-form";
+import { Button } from "@/components/ui/button";
+import { LegacyStockPage } from "@/components/stock/legacy-stock-page";
+import { StockDesk, type DeskVariant } from "@/components/stock/stock-desk";
 import { createClient } from "@/lib/supabase/server";
-import type { Product, ProductStock } from "@/lib/types/database";
+import { isSchemaMissing } from "@/lib/schema-errors";
+import type { Location, Variant, VariantStock } from "@/lib/types/database";
 
 export const dynamic = "force-dynamic";
+
+type VariantJoin = Variant & {
+  products:
+    | { id: string; name: string; min_stock_alert: number; status: string }
+    | { id: string; name: string; min_stock_alert: number; status: string }[]
+    | null;
+};
+
+function productOf(row: VariantJoin) {
+  if (!row.products) return null;
+  return Array.isArray(row.products) ? row.products[0] ?? null : row.products;
+}
 
 export default async function StockPage({
   searchParams,
 }: {
-  searchParams: { product?: string };
+  searchParams: { product?: string; location?: string };
 }) {
   const supabase = createClient();
+  const { data: variantRows, error } = await supabase
+    .from("variants")
+    .select("*, products(id, name, min_stock_alert, status)")
+    .order("sku");
 
-  const [{ data: products }, { data: stockRows }] = await Promise.all([
-    supabase
-      .from("products")
-      .select("id, name, sku, colors, min_stock_alert, status")
-      .neq("status", "Arrêté")
-      .order("name"),
-    supabase.from("product_stock").select("product_id, color, quantity"),
+  if (isSchemaMissing(error)) {
+    return <LegacyStockPage searchParams={searchParams} />;
+  }
+  if (error) {
+    return <PageHeader title="Stock" subtitle={error.message} />;
+  }
+
+  const [{ data: locationRows }, { data: stockRows }] = await Promise.all([
+    supabase.from("locations").select("*"),
+    supabase.from("variant_stock").select("variant_id, location_id, quantity"),
   ]);
 
-  const productList = (products ?? []) as Pick<
-    Product,
-    "id" | "name" | "sku" | "colors" | "min_stock_alert" | "status"
-  >[];
-  const stock = (stockRows ?? []) as ProductStock[];
-  const byId = new Map(productList.map((p) => [p.id, p]));
-
-  // Ensure each product×color appears even at 0 if colors defined
-  const rowMap = new Map<string, { product_id: string; color: string; quantity: number }>();
-  for (const p of productList) {
-    for (const color of p.colors ?? []) {
-      rowMap.set(`${p.id}::${color}`, {
-        product_id: p.id,
-        color,
-        quantity: 0,
-      });
-    }
-  }
-  for (const s of stock) {
-    rowMap.set(`${s.product_id}::${s.color}`, s);
+  const locations = (locationRows ?? []) as Location[];
+  const stock = (stockRows ?? []) as VariantStock[];
+  const byVariant = new Map<string, { locationId: string; quantity: number }[]>();
+  for (const row of stock) {
+    const list = byVariant.get(row.variant_id) ?? [];
+    list.push({ locationId: row.location_id, quantity: row.quantity });
+    byVariant.set(row.variant_id, list);
   }
 
-  let rows = Array.from(rowMap.values())
-    .map((r) => {
-      const p = byId.get(r.product_id);
-      if (!p) return null;
-      return {
-        ...r,
-        name: p.name,
-        sku: p.sku,
-        colors: p.colors,
-        min_stock_alert: p.min_stock_alert,
-      };
-    })
-    .filter(Boolean) as {
-    product_id: string;
-    color: string;
-    quantity: number;
-    name: string;
-    sku: string;
-    colors: string[];
-    min_stock_alert: number;
-  }[];
+  let variants = ((variantRows ?? []) as VariantJoin[]).map((row) => {
+    const product = productOf(row);
+    const byLocation = byVariant.get(row.id) ?? [];
+    return {
+      id: row.id,
+      sku: row.sku,
+      colorName: row.color_name,
+      modelName: product?.name ?? "Modèle",
+      modelId: row.model_id,
+      status: row.status,
+      threshold: row.stock_alert_threshold ?? product?.min_stock_alert ?? 3,
+      total: byLocation.reduce((sum, item) => sum + item.quantity, 0),
+      byLocation,
+    };
+  });
 
   if (searchParams.product) {
-    rows = rows.filter((r) => r.product_id === searchParams.product);
+    variants = variants.filter((variant) => variant.modelId === searchParams.product);
   }
 
-  rows.sort((a, b) => a.name.localeCompare(b.name) || a.color.localeCompare(b.color));
+  variants.sort((a, b) => a.modelName.localeCompare(b.modelName, "fr") || a.colorName.localeCompare(b.colorName, "fr"));
 
-  const lowCount = rows.filter((r) => r.quantity <= r.min_stock_alert).length;
+  const deskVariants: DeskVariant[] = variants.map((variant) => ({
+    id: variant.id,
+    sku: variant.sku,
+    colorName: variant.colorName,
+    modelName: variant.modelName,
+    status: variant.status,
+    threshold: variant.threshold,
+    total: variant.total,
+    byLocation: variant.byLocation,
+  }));
 
   return (
     <div>
       <PageHeader
         title="Stock"
-        subtitle={
-          <>
-            {rows.length} lignes
-            {lowCount > 0 ? (
-              <>
-                {" "}
-                · <Badge variant="destructive">{lowCount} sous seuil</Badge>
-              </>
-            ) : null}
-          </>
+        subtitle="Par lieu. L'historique V1 est au Dépôt."
+        action={
+          <Button asChild size="sm" variant="outline">
+            <Link href="/scan">Scanner</Link>
+          </Button>
         }
       />
-
-      <StockEntryForm
-        products={productList.map((p) => ({
-          id: p.id,
-          name: p.name,
-          sku: p.sku,
-          colors: p.colors ?? [],
+      <div className="mb-3 grid grid-cols-2 gap-2">
+        <Button asChild size="sm" variant="outline">
+          <Link href="/labels">Étiquettes</Link>
+        </Button>
+        <Button asChild size="sm" variant="outline">
+          <Link href="/stock/inventaire">Inventaire</Link>
+        </Button>
+      </div>
+      <StockDesk
+        locations={locations.map((location) => ({
+          id: location.id,
+          name: location.name,
+          kind: location.kind,
         }))}
+        variants={deskVariants}
+        initialLocationId={searchParams.location}
       />
-
-      {rows.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          Aucune ligne. Créez des modèles avec des couleurs, puis ajoutez des
-          entrées.
-        </p>
-      ) : (
-        <StockActions rows={rows} />
-      )}
     </div>
   );
 }

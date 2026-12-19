@@ -1,6 +1,7 @@
 import type {
   FrameMaterial,
   FrameShape,
+  ModelType,
   ProductCategory,
   ProductGender,
   ProductStatus,
@@ -22,6 +23,13 @@ export const PRODUCT_CATEGORIES: ProductCategory[] = [
   "Clip-on",
   "Accessoire",
 ];
+
+export const MODEL_TYPE_LABELS: Record<ModelType, string> = {
+  S: "Soleil",
+  O: "Optique",
+  C: "Clip-on",
+  A: "Accessoire",
+};
 
 export const PRODUCT_GENDERS: ProductGender[] = [
   "Homme",
